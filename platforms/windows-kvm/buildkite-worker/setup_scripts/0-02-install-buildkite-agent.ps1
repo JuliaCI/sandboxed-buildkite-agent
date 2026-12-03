@@ -4,10 +4,10 @@ Write-Output " -> Installing buildkite-agent"
 # and clear it from the final config below.  The scheduler injects the real token
 # at runtime.
 $env:buildkiteAgentToken = "placeholder-token"
-$env:buildkiteAgentUrl = "https://github.com/buildkite/agent/releases/download/v3.129.0/buildkite-agent-windows-amd64-3.129.0.zip"
+$env:buildkiteAgentUrl = "https://github.com/buildkite/agent/releases/download/v4.15.0/buildkite-agent-windows-amd64-4.15.0.zip"
 # Pin the installer to the same release tag as the binary above; fetching `main`
 # would run an unpinned remote script at image-build time.
-iex ((New-Object System.Net.WebClient).DownloadString('https://raw.githubusercontent.com/buildkite/agent/v3.129.0/install.ps1'))
+iex ((New-Object System.Net.WebClient).DownloadString('https://raw.githubusercontent.com/buildkite/agent/v4.15.0/install.ps1'))
 
 # Customize buildkite config
 $bk_config="C:\buildkite-agent\buildkite-agent.cfg"
@@ -23,9 +23,6 @@ Add-Content -Path "$bk_config" -Value "shell=`"bash.exe -c`""
 # Fetch git tags as well
 Add-Content -Path "$bk_config" -Value "git-fetch-flags=`"-v --prune --tags`""
 Add-Content -Path "$bk_config" -Value "git-clone-flags=`"-v --dissociate`""
-
-# Enable some experimental features
-Add-Content -Path "$bk_config" -Value "experiment=`"resolve-commit-after-checkout`""
 
 # Set environment variables to point some important buildkite agent storage to our cache directory
 [Environment]::SetEnvironmentVariable("BUILDKITE_PLUGIN_JULIA_CACHE_DIR", "C:\cache\julia-buildkite-plugin", [System.EnvironmentVariableTarget]::Machine)
