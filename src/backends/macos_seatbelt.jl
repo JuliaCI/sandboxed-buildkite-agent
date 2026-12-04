@@ -295,6 +295,36 @@ function check_xcode_license_accepted()
     return nothing
 end
 
+# Since Xcode 26 the Metal compilers (`metal`, `metal-opt`, `applegpu-nt`) are a separate
+# component, installed per Xcode build as a cryptex that macOS does not mount again after a
+# reboot. `xcrun` doesn't mount it either, so after a reboot Metal jobs can't find these
+# tools; `xcodebuild -showComponent` does mount it, so checking for it at scheduler start
+# also makes it usable.
+serves_metal(brgs::Vector{BuildkiteRunnerGroup}) = any(brg -> "metal" in brg.queues, brgs)
+
+function metal_toolchain_installed()
+    out = read(pipeline(ignorestatus(`xcodebuild -showComponent MetalToolchain`);
+                        stderr=devnull), String)
+    return occursin(r"^Status: installed$"m, out)
+end
+
+function check_metal_toolchain(brgs::Vector{BuildkiteRunnerGroup})
+    serves_metal(brgs) || return nothing
+    metal_toolchain_installed() ||
+        runtime_setup_error("The Metal toolchain is not installed for the selected Xcode")
+    return nothing
+end
+
+function setup_metal_toolchain!(brgs::Vector{BuildkiteRunnerGroup})
+    serves_metal(brgs) || return nothing
+    if !metal_toolchain_installed()
+        @info("Downloading the Metal toolchain for the selected Xcode")
+        run(`xcodebuild -downloadComponent MetalToolchain`)
+    end
+    check_metal_toolchain(brgs)
+    return nothing
+end
+
 function get_macos_version()
     plist_lines = split(String(read("/System/Library/CoreServices/SystemVersion.plist")), "\n")
     vers_idx = findfirst(l -> occursin("ProductVersion", l), plist_lines)
@@ -360,12 +390,14 @@ end
 function check_macos_seatbelt_configs(brgs::Vector{BuildkiteRunnerGroup})
     check_macos_runner_configs(brgs)
     check_macos_host_config()
+    check_metal_toolchain(brgs)
     return nothing
 end
 
 function setup_macos_seatbelt_configs!(brgs::Vector{BuildkiteRunnerGroup})
     check_macos_runner_configs(brgs)
     setup_macos_host_config!()
+    setup_metal_toolchain!(brgs)
     return nothing
 end
 
